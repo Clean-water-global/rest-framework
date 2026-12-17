@@ -2,10 +2,12 @@
 # License LGPL-3.0 or later (http://www.gnu.org/licenses/LGPL).
 
 from functools import partial
+from secrets import token_urlsafe
 
 from requests import Response
 
 from odoo.exceptions import UserError
+from odoo.tests.common import new_test_user
 from odoo.tools.misc import mute_logger
 
 from fastapi import status
@@ -63,12 +65,24 @@ class FastAPIDemoCase(FastAPITransactionCase):
         dependency_overrides = {
             authenticated_partner_impl: authenticated_partner_from_basic_auth_user
         }
+        # A hosted database can already have a demo user with its own password.
+        password = token_urlsafe(24)
+        user = new_test_user(
+            self.env,
+            login="fastapi-test@example.invalid",
+            password=password,
+            name="FastAPI Test User",
+        )
         with self._create_test_client(
             dependency_overrides=dependency_overrides
         ) as test_client:
-            response: Response = test_client.get("/demo/who_ami", auth=("demo", "demo"))
+            denied = test_client.get("/demo/who_ami", auth=(user.login, "incorrect"))
+            self.assertEqual(denied.status_code, status.HTTP_401_UNAUTHORIZED)
+            response: Response = test_client.get(
+                "/demo/who_ami", auth=(user.login, password)
+            )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        partner = self.partner_demo
+        partner = user.partner_id
         self.assertDictEqual(
             response.json(),
             {
@@ -90,25 +104,29 @@ class FastAPIDemoCase(FastAPITransactionCase):
         )
 
     def test_exception_raised(self) -> None:
-        with self.assertRaisesRegex(UserError, "User Error"):
-            with self._create_test_client() as test_client:
-                test_client.get(
-                    "/demo/exception",
-                    params={
-                        "exception_type": DemoExceptionType.user_error.value,
-                        "error_message": "User Error",
-                    },
-                )
+        with (
+            self.assertRaisesRegex(UserError, "User Error"),
+            self._create_test_client() as test_client,
+        ):
+            test_client.get(
+                "/demo/exception",
+                params={
+                    "exception_type": DemoExceptionType.user_error.value,
+                    "error_message": "User Error",
+                },
+            )
 
-        with self.assertRaisesRegex(NotImplementedError, "Bare Exception"):
-            with self._create_test_client() as test_client:
-                test_client.get(
-                    "/demo/exception",
-                    params={
-                        "exception_type": DemoExceptionType.bare_exception.value,
-                        "error_message": "Bare Exception",
-                    },
-                )
+        with (
+            self.assertRaisesRegex(NotImplementedError, "Bare Exception"),
+            self._create_test_client() as test_client,
+        ):
+            test_client.get(
+                "/demo/exception",
+                params={
+                    "exception_type": DemoExceptionType.bare_exception.value,
+                    "error_message": "Bare Exception",
+                },
+            )
 
     @mute_logger("odoo.addons.fastapi.tests.common")
     def test_exception_not_raised(self) -> None:
