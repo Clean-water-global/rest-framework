@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+fastapi_endpoint_access_view,FastAPI endpoint view,fastapi.endpoint,fastapi.group_fastapi_user,r,
+fastapi_endpoint_access_manage,FastAPI endpoint manage,fastapi.endpoint,fastapi.group_fastapi_manager,crud,
+res_user_fastapi_running_user_rule,FastAPI runner reads its user,res.users,fastapi.group_fastapi_endpoint_runner,r,"[('id', '=', user.id)]"
+res_partner_fastapi_running_user_rule,FastAPI runner reads its own and authenticated partner,res.partner,fastapi.group_fastapi_endpoint_runner,r,"['|', ('user_ids', '=', user.id), ('id', '=', authenticated_partner_id)]"
+fastapi_endpoint_fastapi_running_user_rule,FastAPI runner reads its endpoints,fastapi.endpoint,fastapi.group_fastapi_endpoint_runner,r,"[('user_id', '=', user.id)]"
