@@ -216,6 +216,22 @@ class FastAPIHttpCase(HttpCase):
         for unexpected in (HTTPException(status_code=503), RuntimeError()):
             self.assertIs(as_odoo_exception(unexpected), unexpected)
 
+    def test_validation_does_not_echo_input(self):
+        exc = RequestValidationError([{
+            "loc": ("body",),
+            "type": "value_error",
+            "msg": "Invalid confirmation",
+            "input": {"password": "untrusted-value"},
+            "ctx": {"error": ValueError("untrusted-value")},
+        }])
+        status_code, body = convert_exception_to_status_body(as_odoo_exception(exc))
+        self.assertEqual(status_code, 422)
+        self.assertEqual(body["detail"], [{
+            "loc": ["body"],
+            "type": "value_error",
+            "msg": "Invalid confirmation",
+        }])
+
     def test_request_validation_error(self) -> None:
         with self._mocked_commit() as mocked_commit:
             route = "/fastapi_demo/demo/exception?exception_type=BAD&error_message="

@@ -33,7 +33,12 @@ def convert_exception_to_status_body(exc: Exception) -> tuple[int, dict]:
         # See: https://github.com/fastapi/fastapi/pull/14077
         # status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
         status_code = 422
-        details = jsonable_encoder(exc.errors())
+        # Pydantic 2 includes the complete raw body for model-level
+        # validation failures, including passwords or uploaded content.
+        details = jsonable_encoder([
+            {key: error[key] for key in ("loc", "type", "msg") if key in error}
+            for error in exc.errors()
+        ])
     elif isinstance(exc, WebSocketRequestValidationError):
         status_code = status.WS_1008_POLICY_VIOLATION
         details = jsonable_encoder(exc.errors())
