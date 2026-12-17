@@ -6,12 +6,16 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 
+from werkzeug.exceptions import HTTPException as WerkzeugHTTPException
+
 from odoo.tests.common import HttpCase
 from odoo.tests.test_cursor import TestCursor
 from odoo.tools import mute_logger
 
-from fastapi import status
+from fastapi import HTTPException, status
+from fastapi.exceptions import RequestValidationError
 
+from ..error_handlers import as_odoo_exception, convert_exception_to_status_body
 from ..pools import fastapi_app_pool
 from ..schemas import DemoExceptionType
 
@@ -194,7 +198,24 @@ class FastAPIHttpCase(HttpCase):
             expected_status_code=status.HTTP_409_CONFLICT,
         )
 
-    @mute_logger("odoo.http")
+    def test_client_errors_preserve_status_body_and_headers(self):
+        exc = HTTPException(
+            status_code=401,
+            detail={"message": "Login required"},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+        invalid = RequestValidationError([{"loc": ["body", "name"], "msg": "missing"}])
+        for original in (exc, invalid):
+            converted = as_odoo_exception(original)
+            self.assertIsInstance(converted, WerkzeugHTTPException)
+            self.assertEqual(
+                convert_exception_to_status_body(converted),
+                convert_exception_to_status_body(original),
+            )
+            self.assertEqual(converted.headers, getattr(original, "headers", None))
+        for unexpected in (HTTPException(status_code=503), RuntimeError()):
+            self.assertIs(as_odoo_exception(unexpected), unexpected)
+
     def test_request_validation_error(self) -> None:
         with self._mocked_commit() as mocked_commit:
             route = "/fastapi_demo/demo/exception?exception_type=BAD&error_message="

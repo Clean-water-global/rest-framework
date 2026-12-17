@@ -54,6 +54,25 @@ def convert_exception_to_status_body(exc: Exception) -> tuple[int, dict]:
     return status_code, body
 
 
+def as_odoo_exception(exc: Exception) -> Exception:
+    """Expose expected ASGI client errors to the Odoo HTTP router.
+
+    Raising still rolls back the transaction. Odoo recognizes Werkzeug HTTP
+    exceptions as client responses and does not log the request body or a
+    server traceback for routine authorization and validation failures.
+    """
+    if not (
+        isinstance(exc, RequestValidationError)
+        or isinstance(exc, HTTPException) and 400 <= exc.status_code < 500
+    ):
+        return exc
+    code, body = convert_exception_to_status_body(exc)
+    error = WerkzeugHTTPException(description=body["detail"])
+    error.code = code
+    error.headers = getattr(exc, "headers", None)
+    return error
+
+
 # we need to monkey patch the ServerErrorMiddleware and ExceptionMiddleware classes
 # to ensure that all the exceptions that are handled by these specific
 # middlewares are let to bubble up to the retrying mechanism and the

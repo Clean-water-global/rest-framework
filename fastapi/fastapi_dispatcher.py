@@ -8,7 +8,7 @@ from odoo.http import request
 from odoo.http.dispatcher import Dispatcher
 
 from .context import odoo_env_ctx
-from .error_handlers import convert_exception_to_status_body
+from .error_handlers import as_odoo_exception, convert_exception_to_status_body
 from .pools import fastapi_app_pool
 
 
@@ -41,7 +41,7 @@ class FastApiDispatcher(Dispatcher):
                 for r in app(environ, self._make_response):
                     data.write(r)
                 if self.inner_exception:
-                    raise self.inner_exception
+                    raise as_odoo_exception(self.inner_exception)
                 return self.request.make_response(
                     data.getvalue(), headers=self.headers, status=self.status
                 )
