@@ -14,6 +14,9 @@ the session or the native `X-Odoo-Database` header. The old global request
 patch is gone. Endpoint permissions use `ir.access` with the authenticated
 partner in the access cache key. The `_fastapi_partner_authenticated` hook
 lets client modules implement their language negotiation separately.
+JWT users, public requests and the partner hook resolve HTTP language
+ranges to installed Odoo locales before using them. An unsupported header
+does not overwrite a stored language.
 
 ## Source revisions
 

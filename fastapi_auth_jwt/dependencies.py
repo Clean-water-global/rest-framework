@@ -188,7 +188,7 @@ class AuthJwtPartner(BaseAuthJwt):
             Environment,
             Depends(odoo_env),
         ],
-        lang: str = Depends(accept_language),  # will send an error if not a valid lang
+        lang: str | None = Depends(accept_language),
     ) -> Partner:
         validator = _get_auth_jwt_validator(
             self.validator_name or default_validator_name, env
@@ -210,7 +210,10 @@ class AuthJwtPartner(BaseAuthJwt):
 
         partner = env["res.partner"].sudo().browse(partner_id)
 
-        validator._fastapi_partner_authenticated(partner, lang, response)
+        # The dependency returns the raw HTTP header, including region tags
+        # and priorities. Hooks must only receive an installed Odoo language.
+        locale = env["res.lang"].sudo()._get_lang_from_accept_language(lang)
+        validator._fastapi_partner_authenticated(partner, locale, response)
         return partner
 
 
@@ -231,9 +234,10 @@ class AuthJwtOdooEnv(BaseAuthJwt):
             Environment,
             Depends(odoo_env),
         ],
-        # to set lang in env
-        lang: str = Depends(accept_language),
+        lang: str | None = Depends(accept_language),
     ) -> Environment:
+        locale = env["res.lang"].sudo()._get_lang_from_accept_language(lang)
+        context = {"lang": locale} if locale else {}
         validator = _get_auth_jwt_validator(
             self.validator_name or default_validator_name, env
         )
@@ -241,7 +245,7 @@ class AuthJwtOdooEnv(BaseAuthJwt):
             request, authorization_header, validator
         ):
             return Environment(
-                env.cr, uid=env.ref("base.public_user").id, context={"lang": lang}
+                env.cr, uid=env.ref("base.public_user").id, context=context
             )
         payload, validator = _get_jwt_payload_and_validator(
             request, response, authorization_header, validator
@@ -250,7 +254,7 @@ class AuthJwtOdooEnv(BaseAuthJwt):
             uid = validator._get_and_check_uid(payload)
         except Unauthorized as exc:
             raise HTTPException(status_code=HTTP_401_UNAUTHORIZED) from exc
-        return Environment(env.cr, uid=uid, context={"lang": lang})
+        return Environment(env.cr, uid=uid, context=context)
 
 
 auth_jwt_authenticated_payload = AuthJwtPayload()
