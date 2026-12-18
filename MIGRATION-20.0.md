@@ -22,10 +22,14 @@ does not overwrite a stored language.
 
 | Module | Original source | Version in this fork |
 | --- | --- | --- |
-| `extendable` | [JochenVanSeveren/rest-framework at bca544b79](https://github.com/JochenVanSeveren/rest-framework/tree/bca544b794fc6b3414fa30f4063e1a8213f4c13f/extendable) | 20.0.1.0.0 |
+| `extendable` | [JochenVanSeveren/rest-framework at bca544b79](https://github.com/JochenVanSeveren/rest-framework/tree/bca544b794fc6b3414fa30f4063e1a8213f4c13f/extendable) | 20.0.1.0.1 |
 | `extendable_fastapi` | [JochenVanSeveren/rest-framework at bca544b79](https://github.com/JochenVanSeveren/rest-framework/tree/bca544b794fc6b3414fa30f4063e1a8213f4c13f/extendable_fastapi) | 20.0.1.0.0 |
 | `fastapi` | [OCA/rest-framework at 717640000](https://github.com/OCA/rest-framework/tree/71764000036fdbd7f123913312e43ab9b4af3c89/fastapi) | 20.0.1.0.0 |
 | `fastapi_auth_jwt` | [JochenVanSeveren/rest-framework at bca544b79](https://github.com/JochenVanSeveren/rest-framework/tree/bca544b794fc6b3414fa30f4063e1a8213f4c13f/fastapi_auth_jwt) | 20.0.1.0.0 |
+
+On Python 3.14, the registry keeps the original schema annotations when
+Odoo rebuilds its models. Creating an analytic plan while a date is frozen
+therefore keeps the same date type for API validation.
 
 ## Verification
 

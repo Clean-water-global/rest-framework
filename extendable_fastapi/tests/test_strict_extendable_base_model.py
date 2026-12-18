@@ -2,6 +2,7 @@ import warnings
 from datetime import date
 
 from extendable_pydantic import ExtendableBaseModel
+from freezegun import freeze_time
 
 from pydantic import ValidationError
 
@@ -17,6 +18,13 @@ class TestStrictExtendableBaseModel(FastAPITransactionCase):
     class StrictModel(StrictExtendableBaseModel):
         x: int
         d: date | None
+
+    @freeze_time("2026-01-05")
+    def test_rebuild_preserves_date_annotations(self):
+        registry = type(self._extendable_registry)()
+        registry.init_registry([__name__])
+        model = registry[self.Model.__xreg_name__]
+        self.assertEqual(model(x=1, d="2026-01-02").d, date(2026, 1, 2))
 
     def test_Model_revalidate_instance_never(self):
         # Missing required fields but no re-validation

@@ -10,12 +10,27 @@ Load the extendable classes at the build of a registry.
 
 """
 
-from odoo.modules.module_graph import ModuleGraph
 from odoo import api, models
+from odoo.modules.module_graph import ModuleGraph
 
 from extendable.registry import ExtendableClassesRegistry
 
 from ..registry import _extendable_registries_database
+
+
+class OdooExtendableRegistry(ExtendableClassesRegistry):
+    def load_extendable_class_def(self, cls_def):
+        # Python 3.14 defers annotations. Reuse the original class's types
+        # when rebuilding, even if a module global has since changed.
+        if "__annotate_func__" in cls_def.namespace:
+            import annotationlib
+
+            cls_def.namespace = cls_def.namespace.copy()
+            cls_def.namespace.pop("__annotate_func__")
+            cls_def.namespace["__annotations__"] = annotationlib.get_annotations(
+                cls_def.original_cls, format=annotationlib.Format.FORWARDREF
+            )
+        return super().load_extendable_class_def(cls_def)
 
 
 class ExtendableRegistryLoader(models.AbstractModel):
@@ -33,7 +48,7 @@ class ExtendableRegistryLoader(models.AbstractModel):
 
     @api.model
     def _init_global_registry(self):
-        registry = ExtendableClassesRegistry()
+        registry = OdooExtendableRegistry()
         _extendable_registries_database[self.env.cr.dbname] = registry
         return registry
 
